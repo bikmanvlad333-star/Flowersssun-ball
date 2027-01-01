@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
@@ -53,17 +54,15 @@ public class BallListener implements Listener {
 
         event.setCancelled(true);
 
-        // Уменьшаем количество предметов
         if (itemInHand.getAmount() > 1) {
             itemInHand.setAmount(itemInHand.getAmount() - 1);
         } else {
             player.getInventory().setItemInMainHand(null);
         }
 
-        // Спавним ArmorStand
         Location spawnLoc = player.getEyeLocation()
             .add(player.getLocation().getDirection().multiply(2));
-        
+
         ArmorStand ball = player.getWorld().spawn(spawnLoc, ArmorStand.class);
 
         ball.setVisible(false);
@@ -72,12 +71,13 @@ public class BallListener implements Listener {
         ball.setSmall(true);
         ball.setBasePlate(false);
         ball.setArms(false);
-        // ВАЖНО: НЕ ставим setMarker(true), иначе по нему нельзя кликнуть!
+        ball.setCanPickupItems(false); // ← ВАЖНО: запретить подбор предметов
         ball.setCustomName(ChatColor.YELLOW + "Мячик");
         ball.setCustomNameVisible(false);
-        
-        // Шерсть на голове — чтобы мяч был виден
+
         ball.getEquipment().setHelmet(new ItemStack(Material.RED_WOOL));
+        // Запрещаем дроп экипировки
+        ball.getEquipment().setHelmetDropChance(0.0F);
 
         ball.setMetadata("flowersssun_ball", new FixedMetadataValue(plugin, true));
 
@@ -85,28 +85,23 @@ public class BallListener implements Listener {
     }
 
     /**
-     * ЛКМ по мячу:
-     * - Без Shift = пинок
-     * - С Shift = подбор
+     * ЛКМ по мячу: без Shift = пинок, с Shift = подбор
      */
     @EventHandler
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         Entity entity = event.getEntity();
         if (!isBallEntity(entity)) return;
-
         if (!(event.getDamager() instanceof Player)) return;
 
-        event.setCancelled(true); // Отменяем любой урон
+        event.setCancelled(true);
 
         Player player = (Player) event.getDamager();
 
-        // Если игрок приседает — подбираем мяч
         if (player.isSneaking()) {
             pickupBall(player, entity);
             return;
         }
 
-        // Иначе — пинок
         Vector direction = player.getLocation().getDirection().normalize();
         Vector velocity = direction.multiply(2.0);
         velocity.setY(0.8);
@@ -116,7 +111,7 @@ public class BallListener implements Listener {
     }
 
     /**
-     * ПКМ по мячу с Shift = подбор (альтернативный способ)
+     * ПКМ по мячу с Shift = подбор
      */
     @EventHandler
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
@@ -132,10 +127,28 @@ public class BallListener implements Listener {
     }
 
     /**
-     * Метод подбора мяча в инвентарь
+     * ⭐ БЛОКИРУЕМ дроп шерсти с нашего мяча
+     * На случай, если Minecraft всё же попытается выкинуть экипировку
+     */
+    @EventHandler
+    public void onEntityDropItem(EntityDropItemEvent event) {
+        if (isBallEntity(event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Подбор мяча в инвентарь
      */
     private void pickupBall(Player player, Entity entity) {
+        // ⭐ Очищаем экипировку ПЕРЕД удалением — чтобы шерсть не дропнулась
+        if (entity instanceof ArmorStand) {
+            ArmorStand armorStand = (ArmorStand) entity;
+            armorStand.getEquipment().clear();
+        }
+
         entity.remove();
+
         ItemStack ballItem = BallCommand.createBallItem();
         player.getInventory().addItem(ballItem);
         player.sendMessage(ChatColor.GREEN + "Вы подобрали мяч!");
