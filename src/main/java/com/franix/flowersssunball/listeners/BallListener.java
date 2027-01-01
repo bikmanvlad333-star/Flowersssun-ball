@@ -4,9 +4,9 @@ import com.franix.flowersssunball.commands.BallCommand;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Slime;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -51,12 +51,7 @@ public class BallListener implements Listener {
      * Проверка, является ли сущность нашим мячиком
      */
     private boolean isBallEntity(Entity entity) {
-        if (!(entity instanceof Slime)) {
-            return false;
-        }
-
-        Slime slime = (Slime) entity;
-        return slime.getSize() == 1 && slime.hasMetadata("flowersssun_ball");
+        return entity.hasMetadata("flowersssun_ball");
     }
 
     /**
@@ -76,7 +71,7 @@ public class BallListener implements Listener {
             return;
         }
 
-        // Отмена стандартного действия (чтобы снежок не летел)
+        // Отмена стандартного действия
         event.setCancelled(true);
 
         // Уменьшение количества предметов в руке
@@ -86,20 +81,25 @@ public class BallListener implements Listener {
             player.getInventory().setItemInMainHand(null);
         }
 
-        // Спавн сущности мяча (маленький слайм)
+        // Спавн ArmorStand вместо Slime для более стабильной физики
         Location spawnLoc = player.getEyeLocation()
             .add(player.getLocation().getDirection().multiply(2));
-        Slime ball = player.getWorld().spawn(spawnLoc, Slime.class);
+        
+        ArmorStand ball = player.getWorld().spawn(spawnLoc, ArmorStand.class);
 
-        // Настройка слайма
-        ball.setSize(1);
-        ball.setAI(false);
-        ball.setGravity(true);
-        ball.setInvulnerable(true);
-        ball.setSilent(true);
+        // Настройка ArmorStand
+        ball.setVisible(false); // Невидимый
+        ball.setGravity(true); // Гравитация включена
+        ball.setInvulnerable(true); // Неуязвимый
+        ball.setSmall(true); // Маленький размер
+        ball.setMarker(true); // Маркер (нет hitbox)
+        ball.setBasePlate(false); // Без основания
+        ball.setArms(false); // Без рук
         ball.setCustomName(ChatColor.YELLOW + "Мячик");
         ball.setCustomNameVisible(false);
-        ball.setCollidable(false);
+        
+        // Надеваем голову (опционально, можно убрать)
+        ball.getEquipment().setHelmet(new ItemStack(Material.RED_WOOL));
 
         // Добавляем метаданные для идентификации
         ball.setMetadata("flowersssun_ball", new FixedMetadataValue(plugin, true));
@@ -112,13 +112,13 @@ public class BallListener implements Listener {
      */
     @EventHandler
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        if (!(event.getDamager() instanceof Player)) {
-            return;
-        }
-
         Entity entity = event.getEntity();
 
         if (!isBallEntity(entity)) {
+            return;
+        }
+
+        if (!(event.getDamager() instanceof Player)) {
             return;
         }
 
@@ -126,16 +126,15 @@ public class BallListener implements Listener {
         event.setCancelled(true);
 
         Player player = (Player) event.getDamager();
-        Slime ball = (Slime) entity;
 
         // Вычисляем направление пинка (взгляд игрока)
         Vector direction = player.getLocation().getDirection().normalize();
 
         // Применяем импульс к мячу
-        Vector velocity = direction.multiply(1.5);
-        velocity.setY(0.5);
-
-        ball.setVelocity(velocity);
+        Vector velocity = direction.multiply(2.0); // Увеличенная сила пинка
+        velocity.setY(0.8); // Добавляем высоту
+        
+        entity.setVelocity(velocity);
 
         player.sendMessage(ChatColor.YELLOW + "Вы пнули мяч!");
     }
