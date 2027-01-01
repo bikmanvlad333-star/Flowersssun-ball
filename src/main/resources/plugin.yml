@@ -1,0 +1,18 @@
+name: Flowersssun-ball
+version: ${project.version}
+main: com.franix.flowersssunball.Main
+api-version: '1.21'
+author: Franix
+description: Плагин мячика, которого можно пинать и подбирать
+website: https://github.com/ТВОЙ_НИК/flowersssun-ball
+
+commands:
+  ball:
+    description: Выдает мячик в инвентарь
+    usage: /ball
+    permission: flowersssun.ball.give
+
+permissions:
+  flowersssun.ball.give:
+    description: Разрешение на получение мячика
+    default: op
